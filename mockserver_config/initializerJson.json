@@ -1,0 +1,58 @@
+[
+  {
+    "httpRequest": {
+      "method": "GET",
+      "path": "/health"
+    },
+    "httpResponse": {
+      "statusCode": 200,
+      "body": {
+        "status": "up",
+        "message": "MockServer is running"
+      },
+      "headers": {
+        "Content-Type": ["application/json"]
+      }
+    }
+  },
+  {
+    "httpRequest": {
+      "method": "POST",
+      "path": "/api/it/invoice"
+    },
+    "httpResponse": {
+      "statusCode": 201,
+      "body": {
+        "id": "12345",
+        "status": "RECEIVED",
+        "db": "einv_core_it"
+      },
+      "headers": {
+        "Content-Type": ["application/json"]
+      }
+    }
+  },
+  {
+    "httpRequest": {
+	  "method": "POST",
+      "path": "/api/document"
+    },
+    "httpForward": {
+      "host": "host.docker.internal",
+      "port": 8040,
+      "scheme": "HTTP"
+    }
+  },
+  {
+    "httpRequest": {
+      "path": "/v1/core-document.*"
+    },
+    "httpForward": {
+      "host": "host.docker.internal",
+      "port": 8040,
+      "scheme": "HTTP"
+    }
+  }
+  
+  
+]

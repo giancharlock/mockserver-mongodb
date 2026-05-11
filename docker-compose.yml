@@ -20,7 +20,7 @@ services:
     container_name: mongo_express_einv
     user: root
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       - ME_CONFIG_MONGODB_ADMINUSERNAME=admin
       - ME_CONFIG_MONGODB_ADMINPASSWORD=password
@@ -33,30 +33,30 @@ services:
       - einv-network
       
   # --- MOCKSERVER ---
-  mockserver:
-    image: mockserver/mockserver:latest
-    container_name: mockserver_einv
-    ports:
-      - "1080:1080"
-    environment:
-      - MOCKSERVER_LIVENESS_HTTP_GET_PATH=/status
-      - MOCKSERVER_LOG_LEVEL=TRACE
-      - MOCKSERVER_PROXIED_REQUESTS_RETENTION_LIMIT=10000
-      - MOCKSERVER_INITIALIZATION_JSON_PATH=/config/initializerJson.json
-      - MOCKSERVER_WATCH_INITIALIZATION_JSON=true
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ./mockserver_config:/config
-    networks:
-      - einv-network
+  #mockserver:
+  #  image: mockserver/mockserver:latest
+  #  container_name: mockserver_einv
+  #  ports:
+  #    - "127.0.0.1:1080:1080"
+  #  environment:
+  #    - MOCKSERVER_LIVENESS_HTTP_GET_PATH=/status
+  #    - MOCKSERVER_LOG_LEVEL=TRACE
+  #    - MOCKSERVER_PROXIED_REQUESTS_RETENTION_LIMIT=10000
+  #    - MOCKSERVER_INITIALIZATION_JSON_PATH=/config/initializerJson.json
+  #    - MOCKSERVER_WATCH_INITIALIZATION_JSON=true
+  #  extra_hosts:
+  #    - "host.docker.internal:host-gateway"
+  #  volumes:
+  #    - ./mockserver_config:/config
+  #  networks:
+  #    - einv-network
 
   # --- REDIS ---
   redis:
     image: redis:latest
     container_name: redis_einv
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -73,22 +73,28 @@ services:
       - zookeeper_data:/var/lib/zookeeper/data
     networks:
       - einv-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: kafka_einv
     depends_on:
-      - zookeeper
+      zookeeper:
+        condition: service_healthy
     ports:
-      - "9092:9092"   # Porta per AKHQ e altri servizi Docker
-      - "29092:29092" # Porta per IntelliJ / Windows Host
+      - "9092:9092"
+      - "29092:29092" 
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
       
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9092,PLAINTEXT_HOST://kafka:29092
       
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
@@ -97,13 +103,18 @@ services:
       - kafka_data:/var/lib/kafka/data
     networks:
       - einv-network
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
 
   # --- AKHQ (Kafka GUI) ---
   akhq:
     image: tchiotludo/akhq:latest
     container_name: akhq_einv
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       AKHQ_CONFIGURATION: |
         akhq:
@@ -112,7 +123,8 @@ services:
               properties:
                 bootstrap.servers: "kafka:9092"
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     networks:
       - einv-network
 
